@@ -17,7 +17,10 @@ const db = require('./db');
 
 // Per-feature daily caps. Together they stay under config.llmDailyBudget, which
 // stays under Groq's free-tier requests-per-day allowance.
-const FEATURE_CAPS = { commentary: 45, ask: 25, moderation: 40, summary: 4 };
+// Calls allowed per feature per day on the free tier. Commentary is one call
+// per over (six lines), so a match cycle costs 20; the cap has to cover several
+// cycles or the feed quietly falls back to template lines.
+const FEATURE_CAPS = { commentary: 200, ask: 120, moderation: 300, summary: 20 };
 
 const counters = { day: '', used: {} };
 
