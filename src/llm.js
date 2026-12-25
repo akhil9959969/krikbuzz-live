@@ -154,7 +154,7 @@ ${facts}`;
       { role: 'system', content: 'You write short, factual cricket commentary lines.' },
       { role: 'user', content: prompt }
     ],
-    { model: config.groqModelCommentary, maxTokens: 320, temperature: 0.7, feature: 'commentary' }
+    { model: config.groqModelCommentary, maxTokens: 400, temperature: 0.7, feature: 'commentary' }
   );
 
   if (!text) return null;

@@ -37,8 +37,12 @@ const config = {
   // Groq (free tier). Empty key = fallbacks only, everything still works.
   groqApiKey: process.env.GROQ_API_KEY || '',
   groqBaseUrl: process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1',
-  groqModel: process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
-  groqModelCommentary: process.env.GROQ_MODEL_COMMENTARY || process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
+  // qwen3.8-27b answers with content directly. The gpt-oss models are
+  // reasoning models: they spend the whole token budget on reasoning and
+  // return an empty content string, which is why every line used to fall
+  // back to the template.
+  groqModel: process.env.GROQ_MODEL || 'qwen/qwen3.8-27b',
+  groqModelCommentary: process.env.GROQ_MODEL_COMMENTARY || process.env.GROQ_MODEL || 'qwen/qwen3.8-27b',
   llmDailyBudget: num(process.env.LLM_DAILY_BUDGET, 800),
   llmTimeoutMs: num(process.env.LLM_TIMEOUT_MS, 9000),
 

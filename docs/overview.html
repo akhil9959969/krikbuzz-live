@@ -74,7 +74,7 @@
   <tr><td>Database</td><td>Postgres, hosted free on Supabase</td><td>The data is relational, and a database constraint can enforce one prediction per fan per over rather than trusting the application.</td></tr>
   <tr><td>Database driver</td><td>pg (library)</td><td>Talks to Postgres directly, so every query is visible in the code.</td></tr>
   <tr><td>AI provider</td><td>Groq, free tier</td><td>Free and fast, and every AI feature has a fallback so a rate limit cannot break a required feature.</td></tr>
-  <tr><td>AI models</td><td>openai/gpt-oss-120b for commentary, openai/gpt-oss-20b for moderation and questions</td><td>The larger model writes better lines, the smaller one is enough for a one-word moderation verdict.</td></tr>
+  <tr><td>AI models</td><td>qwen/qwen3.8-27b for commentary, questions and moderation</td><td>It returns the text directly, so one call per over fits the free tier's per-minute request limit.</td></tr>
   <tr><td>Front end</td><td>Plain HTML, CSS and JavaScript</td><td>No framework and no build step, so every line of the page can be read and explained.</td></tr>
   <tr><td>Hosting</td><td>Render, free web service</td><td>It keeps a process running with an open socket, and it does not require a card.</td></tr>
   <tr><td>Uptime</td><td>Free external monitor</td><td>Free hosts sleep without traffic, so something outside the service has to keep it awake.</td></tr>
