@@ -164,10 +164,19 @@ ${facts}`;
     .map((line) => line.replace(/^\s*(?:\d+[.)]|[-*])\s+/, '').trim())
     .filter(Boolean);
 
-  if (lines.length < deliveries.length) return null;
+  if (!lines.length) return null;
 
-  const chosen = lines.slice(0, deliveries.length);
-  await setCached(key, JSON.stringify(chosen));
+  // Keep whatever the model gave us. A missing or unusable line falls back to
+  // the template for that ball alone, instead of throwing away the whole over.
+  const chosen = [];
+  for (let i = 0; i < deliveries.length; i++) {
+    const line = lines[i];
+    chosen.push(typeof line === 'string' && line.trim() ? line.trim() : null);
+  }
+  if (!chosen.some(Boolean)) return null;
+
+  // Only a complete over is worth caching; a partial one is retried next cycle.
+  if (chosen.every(Boolean)) await setCached(key, JSON.stringify(chosen));
   return chosen;
 }
 
