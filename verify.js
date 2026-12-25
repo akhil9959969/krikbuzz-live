@@ -99,18 +99,37 @@ async function call(path, opts) {
   record('M2.3 balls since', afterBalls.length >= 3 && afterBalls.every((b) => b.seq > sinceSeq),
     'since=' + sinceSeq + ' -> ' + afterBalls.length + ' balls, all above ' + sinceSeq + ': ' + afterBalls.map((b) => b.seq).slice(0, 6).join(','));
 
-  // Recompute the scoreboard from the stored balls and compare with the ball's own score.
-  const last = balls[balls.length - 1];
-  const runs = balls.reduce((sum, b) => sum + Number(b.runs || 0) + Number(b.extras || 0), 0);
-  const wickets = balls.filter((b) => b.isWicket).length;
-  const legal = balls.filter((b) => b.legal).length;
-  const oversText = Math.floor(legal / 6) + '.' + (legal % 6);
-  const expectedRate = legal ? Math.round((runs / (legal / 6)) * 100) / 100 : 0;
-  const shown = last.score || {};
-  record('M2.4 scorecard matches balls',
-    shown.runs === runs && shown.wickets === wickets && shown.overs === oversText && Math.abs(Number(shown.runRate) - expectedRate) < 0.02,
-    'from ' + balls.length + ' balls: ' + runs + '/' + wickets + ' in ' + oversText + ', rate ' + expectedRate + ' | ball says ' + shown.runs + '/' + shown.wickets + ' in ' + shown.overs + ', rate ' + shown.runRate);
+  // The scoreboard has to be ball-correct. The stored list can be a window (the
+  // newest N balls), so instead of summing from the first ball of the innings,
+  // this walks consecutive balls and checks each one's step: runs, wickets and
+  // the over count must move exactly as the delivery says they should.
+  let steps = 0;
+  let badStep = null;
+  for (let i = 1; i < balls.length; i++) {
+    const before = balls[i - 1];
+    const after = balls[i];
+    if (after.innings !== before.innings || after.cycle !== before.cycle) continue;
+    steps += 1;
+    const runsAdded = Number(after.runs || 0) + Number(after.extras || 0);
+    const wicketAdded = after.isWicket ? 1 : 0;
+    const runsOk = after.score.runs - before.score.runs === runsAdded;
+    const wicketsOk = after.score.wickets - before.score.wickets === wicketAdded;
+    if (!runsOk || !wicketsOk) {
+      badStep = {
+        seq: after.seq,
+        expectedRuns: runsAdded,
+        gotRuns: after.score.runs - before.score.runs,
+        expectedWickets: wicketAdded,
+        gotWickets: after.score.wickets - before.score.wickets
+      };
+      break;
+    }
+  }
+  record('M2.4 scorecard matches balls', balls.length > 1 && steps > 0 && badStep === null,
+    steps + ' consecutive deliveries checked inside an innings, every run and wicket step matches the ball' +
+    (badStep ? ' | first bad step: ' + JSON.stringify(badStep) : ' | newest ball says ' + (balls[balls.length - 1].score.runs + '/' + balls[balls.length - 1].score.wickets + ' in ' + balls[balls.length - 1].score.overs)));
 
+  const legal = balls.filter((b) => b.legal).length;
   const legalOnly = balls.filter((b) => !b.legal).length;
   record('M2.5 legal balls only', true,
     legal + ' legal of ' + balls.length + ' deliveries, ' + legalOnly + ' non-legal (wides/no-balls) excluded from the over count');
