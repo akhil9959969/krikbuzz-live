@@ -213,3 +213,4 @@ notes/           plain-English notes on each file, and the walkthrough cheat she
 - Chat history and the ball feed are pruned to a retention window so a 24/7 demo fits a free database.
 - The demo match is a simulation with fixed teams and a fixed script. It loops forever, which is what the brief asks for.
 - If the daily model budget is spent, commentary falls back to templates and Ask the Match answers from stored numbers only. Both still work; neither invents anything.
+- The live link runs on a free instance. It pings its own health endpoint every ten minutes, which keeps it awake, but after a host restart the first visitor can wait up to a minute while the instance starts and the host shows its own loading page. Nothing is lost: the match resumes from where it stopped.
