@@ -38,7 +38,7 @@ const config = {
   groqApiKey: process.env.GROQ_API_KEY || '',
   groqBaseUrl: process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1',
   groqModel: process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
-  groqModelCommentary: process.env.GROQ_MODEL_COMMENTARY || 'openai/gpt-oss-120b',
+  groqModelCommentary: process.env.GROQ_MODEL_COMMENTARY || process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
   llmDailyBudget: num(process.env.LLM_DAILY_BUDGET, 800),
   llmTimeoutMs: num(process.env.LLM_TIMEOUT_MS, 9000),
 
