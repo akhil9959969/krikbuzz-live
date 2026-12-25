@@ -34,8 +34,12 @@ test('50 fans, one match, every ball to everyone within a second', async (t) => 
     return;
   }
 
-  const before = await (await fetch(BASE + '/api/matches/demo/balls?since=0')).json();
-  const startSeq = before.balls.length ? before.balls[before.balls.length - 1].seq : 0;
+  // Start from the match's own sequence counter, not from the last row in the
+  // stored list: the list can be shorter than the match (retention, a fresh
+  // cycle), and a stale starting point would measure the replay backlog as if
+  // it were live delivery.
+  const stateNow = await (await fetch(BASE + '/api/matches/demo/state')).json();
+  const startSeq = (stateNow.match && stateNow.match.seq) || 0;
 
   const perBall = new Map(); // seq -> { count, firstArrival, lastArrival }
   const lags = [];
