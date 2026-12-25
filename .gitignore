@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Secrets - never commit these
+.env
+.env.local
+.env.*.local
+
+# Logs and local junk
+*.log
+npm-debug.log*
+.DS_Store
+coverage/
+tmp/

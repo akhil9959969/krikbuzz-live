@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Krikbuzz Live - Project Overview</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  body {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 10.4pt;
+    line-height: 1.5;
+    color: #16202b;
+    margin: 0;
+  }
+  h1 { font-size: 22pt; margin: 0 0 2mm; letter-spacing: -0.01em; }
+  .sub { font-size: 10.4pt; color: #5b6b7b; margin: 0 0 1mm; }
+  .meta { font-size: 9pt; color: #5b6b7b; margin-bottom: 8mm; }
+  h2 {
+    font-size: 12.5pt; margin: 6mm 0 2mm; padding-bottom: 1.5mm;
+    border-bottom: 1px solid #d8e0e8; page-break-after: avoid;
+  }
+  h3 { font-size: 10.5pt; margin: 4mm 0 1.5mm; page-break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul { margin: 0 0 3mm; padding-left: 5mm; }
+  li { margin-bottom: 1.2mm; }
+  .lead { font-size: 11.5pt; }
+  .note {
+    background: #f4f7fa; border-left: 3px solid #16a06b; padding: 3mm 4mm;
+    margin: 3mm 0; font-size: 10pt;
+  }
+  .warn { border-left-color: #b45309; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.5pt; }
+  th, td { text-align: left; padding: 1.6mm 2mm; border-bottom: 1px solid #e3e9ef; vertical-align: top; }
+  th { color: #5b6b7b; font-weight: 600; font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.04em; }
+  .num { font-weight: 700; }
+  footer { margin-top: 10mm; font-size: 8.5pt; color: #7a8899; border-top: 1px solid #e3e9ef; padding-top: 3mm; }
+  .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<h1>Krikbuzz Live</h1>
+<p class="sub">A live cricket match centre with AI. Built solo for India AI Open, Round 2, on AccioJob.</p>
+<p class="meta">Prepared 24 December 2026 for Javvaji Akhil Kumar</p>
+
+<h2>1. What it is</h2>
+<p class="lead">Krikbuzz Live is a real-time cricket match centre. A demo match runs all the time, bowling one ball every three seconds and looping forever, and every fan who has the page open sees the score and the ball-by-ball feed update within a fraction of a second.</p>
+<p>Fans can predict how many runs the next over will produce, chat with each other under AI moderation, and ask the match questions such as "who is the top scorer?" that are answered only from stored data. The AI also writes one line of commentary for every ball.</p>
+
+<h2>2. Objectives</h2>
+<p>These are the requirements the brief names, each with what it actually does in the app.</p>
+<table>
+  <tr><th>Requirement</th><th>What it does in the app</th></tr>
+  <tr><td>Auth and roles</td><td>Fans sign up and log in. Roles are checked on the server: a fan can predict and chat, and only an admin can push the demo match forward by a ball.</td></tr>
+  <tr><td>Live feed</td><td>Every delivery is stored with a sequence number that only goes up, and the scoreboard shows runs, wickets, overs counted in legal balls only, and the run rate, correct after every ball.</td></tr>
+  <tr><td>Realtime</td><td>Every ball is pushed to every open phone at once. A fan who loses network reconnects with the last sequence number they saw and receives every ball they missed, in order, before live play resumes.</td></tr>
+  <tr><td>Predictions</td><td>Before each over a fan picks 0-5, 6-10 or 11+ runs. The prediction locks the moment the over starts, one per fan per over, and scores 10 points for the exact bucket or 3 for the neighbouring one. A leaderboard updates live.</td></tr>
+  <tr><td>Fan chat</td><td>Realtime chat for the match, limited to 5 messages per 10 seconds, with AI moderation that blocks abuse.</td></tr>
+  <tr><td>AI commentary</td><td>One line for every ball, written from the ball data only, and the feed never waits for the model.</td></tr>
+  <tr><td>Ask the Match</td><td>Answers questions from stored match data, never invents a number, and refuses what the data cannot answer.</td></tr>
+  <tr><td>Product quality</td><td>Mobile-first layout with loading, empty and error states, and keyboard and screen-reader basics.</td></tr>
+  <tr><td>Optional: innings summary</td><td>Built. Three AI highlight lines when an innings ends.</td></tr>
+  <tr><td>Optional: offline scorecard</td><td>Built. The page installs to a phone home screen and opens with no network, showing the last score it saw, labelled as such.</td></tr>
+</table>
+
+<h2>3. Language and tools</h2>
+<p>The stack, with the reason for each choice.</p>
+<table>
+  <tr><th>Piece</th><th>What it is</th><th>Why</th></tr>
+  <tr><td>Language</td><td>JavaScript</td><td>One language for the server and the browser, so there is no second thing to explain.</td></tr>
+  <tr><td>Runtime</td><td>Node.js 20 or newer</td><td>A long-lived process is required to hold WebSocket connections open.</td></tr>
+  <tr><td>Web framework</td><td>Express 4 (library)</td><td>The most widely understood way to write a small Node API.</td></tr>
+  <tr><td>Realtime</td><td>WebSocket, using the ws library</td><td>The smallest thing that can push a ball to every connected fan without extra infrastructure.</td></tr>
+  <tr><td>Database</td><td>Postgres, hosted free on Supabase</td><td>The data is relational, and a database constraint can enforce one prediction per fan per over rather than trusting the application.</td></tr>
+  <tr><td>Database driver</td><td>pg (library)</td><td>Talks to Postgres directly, so every query is visible in the code.</td></tr>
+  <tr><td>AI provider</td><td>Groq, free tier</td><td>Free and fast, and every AI feature has a fallback so a rate limit cannot break a required feature.</td></tr>
+  <tr><td>AI models</td><td>openai/gpt-oss-120b for commentary, openai/gpt-oss-20b for moderation and questions</td><td>The larger model writes better lines, the smaller one is enough for a one-word moderation verdict.</td></tr>
+  <tr><td>Front end</td><td>Plain HTML, CSS and JavaScript</td><td>No framework and no build step, so every line of the page can be read and explained.</td></tr>
+  <tr><td>Hosting</td><td>Render, free web service</td><td>It keeps a process running with an open socket, and it does not require a card.</td></tr>
+  <tr><td>Uptime</td><td>Free external monitor</td><td>Free hosts sleep without traffic, so something outside the service has to keep it awake.</td></tr>
+  <tr><td>Testing</td><td>Node's built-in test runner</td><td>No extra dependency, and it can call the live API like a real client.</td></tr>
+  <tr><td>Version control</td><td>git, repository on GitHub</td><td>The brief requires a public repository.</td></tr>
+</table>
+
+<h2>4. What is built and verified</h2>
+<p>Everything below was run, not just written. The measurements are the point.</p>
+<ul>
+  <li><strong>The match itself.</strong> A ball simulator bowls every three seconds and loops forever when the match ends.</li>
+  <li><strong>Live scoreboard and ball-by-ball feed.</strong> Runs, wickets, overs in legal balls only, and run rate, correct after every delivery.</li>
+  <li><strong>Realtime push.</strong> Measured with 50 browsers connected at once: every ball reached all 50, worst case 5 milliseconds.</li>
+  <li><strong>Reconnect catch-up.</strong> A fan was disconnected, missed five balls, and reconnected: it received exactly those five, in order, with no gap.</li>
+  <li><strong>Accounts and roles.</strong> Sign up and log in, with fan and admin enforced on the server.</li>
+  <li><strong>Predictions.</strong> A prediction was made, the over produced a different bucket, and the prediction scored 3 points and appeared on the leaderboard.</li>
+  <li><strong>Chat.</strong> Messages broadcast live, the 5-per-10-seconds limit returns 429, and an abusive message returns 422 and is never shown.</li>
+  <li><strong>AI commentary and Ask the Match.</strong> Commentary for every ball with a template fallback; questions answered from stored data, and an off-topic question refused.</li>
+  <li><strong>Interface.</strong> All five tabs, loading, empty, error and offline states, verified in a real browser at phone width.</li>
+  <li><strong>Tests.</strong> 31 unit tests and 18 contract tests pass. The contract tests call the exact endpoints the brief names and check the status codes.</li>
+</ul>
+<div class="note warn">
+  <strong>Where this was verified.</strong> On a development machine, against a real Postgres engine, with the full application running. It has <strong>not</strong> yet been deployed to a public address, so there is no live link today. That is the single remaining step.
+</div>
+
+<h2>5. What is not built</h2>
+<ul>
+  <li><strong>The live link.</strong> Not deployed yet. It needs a public GitHub repository first, which needs one action from him.</li>
+  <li><strong>Scaling across two servers with Redis.</strong> Skipped: it is an optional extra, it is not free, and one server is enough for this brief.</li>
+  <li><strong>Wicket push notifications.</strong> Skipped: it needs a push service account.</li>
+  <li><strong>Voice Ask the Match.</strong> Skipped: it needs a paid speech API.</li>
+</ul>
+
+<h2>6. Contribution</h2>
+<p>This section is written to be defensible rather than flattering, because the submission form asks him to tick a box saying he understands every line.</p>
+<p><strong>What the AI produced.</strong> The design and the code were produced by an AI coding assistant, working from the brief: the architecture, every source file, the database schema, the tests and the documentation. The design choices are explained in the project's architecture document, with the reason for each.</p>
+<p><strong>What he decided.</strong> To build the project at all and to submit it; that it must stay on free tiers with nothing paid; that he must be able to explain every line rather than hand in something opaque; and that the work targets 26 December rather than the 27 December deadline, to leave a day for the walkthrough.</p>
+<p><strong>What he must do next.</strong> Read the plain-English notes that ship with the code, which explain every file and answer the three questions the walkthrough is documented to ask. He should only tick the box on the form once that is true. If it is not true on Sunday, the honest thing is to say so rather than tick it.</p>
+
+<h2>7. AccioJob</h2>
+<p>AccioJob is an Indian training and placement platform. It is backed by Y Combinator, was founded in 2018 by IIT Delhi alumni, and runs paid courses alongside free hiring drives. It lists more than 500 hiring partners, and it runs offline learning and job-drive centres in cities including Noida, Pune, Hyderabad and Chennai.</p>
+<p><strong>His account on it.</strong> Registered 13 December 2026. Track and level locked to Full Stack Developer, Build. Round 1 test submitted 12-15 December, shortlisted 21 December. Round 2 Build runs 21-27 December. Final results 11 January, with company interviews from 12 January.</p>
+<p><strong>What the account is for.</strong> The competition itself: the brief, the submission form for the repository and the live link, the countdown, and the AI walkthrough that follows submission.</p>
+
+<h2>8. What is needed from him</h2>
+<ul>
+  <li><strong>A GitHub token, or the repository and the push.</strong> Two minutes either way. Without it there is no public repository and therefore no live link.</li>
+  <li><strong>The checkbox on the submission form</strong> confirming the repository is public, has a README and an architecture document, and that he built it and understands every line. That is his to tick.</li>
+  <li><strong>Pressing submit.</strong> The links lock once submitted.</li>
+  <li><strong>The walkthrough.</strong> 20 minutes, after submitting, camera and microphone on, one attempt.</li>
+</ul>
+<p>Everything else is already handled: the hosting account, the database, and the AI key.</p>
+
+<h2>9. The path to Sunday</h2>
+<table>
+  <tr><th>Day</th><th>What happens</th><th>How it feels</th></tr>
+  <tr><td>Today, 24 Dec</td><td>Repository created and pushed, deployed to the host, live link verified in a private browser window.</td><td>The heavy part. Everything after this is small.</td></tr>
+  <tr><td>Tomorrow, 25 Dec</td><td>Fix whatever the real deployment teaches, re-run the checks against the live address.</td><td>Comfortable.</td></tr>
+  <tr><td>Saturday, 26 Dec</td><td>Final documentation, the submission checklist run line by line, the form filled in and submitted.</td><td>Comfortable, with the evening spare.</td></tr>
+  <tr><td>Sunday, 27 Dec</td><td>Hard deadline, 11:59 PM IST. Buffer only.</td><td>Not needed if the repository lands today.</td></tr>
+</table>
+<p>The honest reading: the building is finished and the deadline is comfortable if the repository exists today or tomorrow. If it waits until Saturday it is tight, not because anything is left to build, but because the deploy and the verification need a day of their own.</p>
+
+<footer>
+  Krikbuzz Live - India AI Open, Round 2, Full Stack Developer (Build). Prepared 24 December 2026.
+</footer>
+
+</body>
+</html>
