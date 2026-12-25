@@ -56,6 +56,11 @@ class Hub {
     });
     this.wss.on('error', (err) => console.error('[hub] server error:', err.message));
 
+    // The newest balls, in memory. A ball is broadcast before it is written to
+    // the database, so this buffer is what makes a reconnect during those few
+    // milliseconds still receive the ball it missed.
+    this.recent = [];
+
     // Dead sockets from phones that went to sleep must not pile up.
     this.pingTimer = setInterval(() => this.pingAll(), 30000);
     if (this.pingTimer.unref) this.pingTimer.unref();
@@ -89,14 +94,29 @@ class Hub {
     this.send(client, { type: 'hello', matchId, since });
 
     try {
-      const result = await db.query(
-        'SELECT * FROM balls WHERE match_id = $1 AND seq > $2 ORDER BY seq ASC LIMIT $3',
-        [matchId, since, REPLAY_LIMIT]
-      );
-      for (const row of result.rows) {
-        const ball = rowToBall(row);
+      let count = 0;
+      const oldestBuffered = this.recent.length ? this.recent[0].seq : Infinity;
+
+      // Anything older than the ring buffer comes from the database; anything
+      // newer is already in memory and is served from there, in order.
+      if (since < oldestBuffered - 1) {
+        const result = await db.query(
+          'SELECT * FROM balls WHERE match_id = $1 AND seq > $2 AND seq < $3 ORDER BY seq ASC LIMIT $4',
+          [matchId, since, oldestBuffered, REPLAY_LIMIT]
+        );
+        for (const row of result.rows) {
+          const ball = rowToBall(row);
+          this.send(client, { type: 'ball', ...ball });
+          if (ball.seq > client.lastSeq) client.lastSeq = ball.seq;
+          count += 1;
+        }
+      }
+
+      for (const ball of this.recent) {
+        if (ball.matchId !== matchId || ball.seq <= client.lastSeq) continue;
         this.send(client, { type: 'ball', ...ball });
-        if (ball.seq > client.lastSeq) client.lastSeq = ball.seq;
+        client.lastSeq = ball.seq;
+        count += 1;
       }
       client.replaying = false;
       for (const message of client.buffer) {
@@ -107,7 +127,7 @@ class Hub {
         this.send(client, message);
       }
       client.buffer = [];
-      this.send(client, { type: 'replay-done', count: result.rows.length, lastSeq: client.lastSeq });
+      this.send(client, { type: 'replay-done', count: count, lastSeq: client.lastSeq });
     } catch (err) {
       client.replaying = false;
       client.buffer = [];
@@ -127,6 +147,10 @@ class Hub {
   }
 
   broadcastBall(ball) {
+    if (typeof ball.seq === 'number') {
+      this.recent.push(ball);
+      if (this.recent.length > REPLAY_LIMIT) this.recent.shift();
+    }
     this.broadcast({ type: 'ball', ...ball });
   }
 

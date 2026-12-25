@@ -251,6 +251,12 @@ class Simulator {
       this.index = Math.min(state.plan_index, this.plan.all.length);
     }
 
+    // The sequence counter lives in memory from here on. Reading it once at
+    // startup means a ball no longer waits for a database round trip before it
+    // reaches the fans; the write catches up a moment later.
+    const seqRow = await db.one('SELECT seq FROM matches WHERE id = $1', [this.matchId]);
+    this.seq = seqRow && Number.isFinite(Number(seqRow.seq)) ? Number(seqRow.seq) : 0;
+
     this.timer = setInterval(() => {
       this.tick().catch((err) => console.error('[sim] tick failed:', err.message));
     }, this.intervalMs);
@@ -305,8 +311,20 @@ class Simulator {
       const overStarted = !previous || previous.innings !== delivery.innings || previous.over !== delivery.over;
       if (overStarted) this.prefetchCommentary(delivery.innings, delivery.over);
 
-      const commentary = await this.commentaryFor(delivery);
-      const ball = await this.persistBall(delivery, commentary);
+      const commentary = this.commentaryFor(delivery);
+
+      // Sequence, payload and broadcast happen in memory, in that order, so the
+      // fan waits for nothing. The row is written immediately afterwards and the
+      // ring buffer in the hub covers the moment before it lands.
+      this.seq += 1;
+      const ball = toBallPayload(delivery, {
+        seq: this.seq,
+        cycle: this.cycle,
+        commentary,
+        ts: new Date().toISOString()
+      });
+      this.hub.broadcastBall(ball);
+      this.persistBall(ball, delivery);
 
       this.index++;
       // Bookkeeping for restarts. It does not hold up the ball.
@@ -350,30 +368,27 @@ class Simulator {
     console.log(`[sim] match looped, now cycle ${this.cycle}`);
   }
 
-  async persistBall(delivery, commentary) {
-    // One round trip, not two: bump the match sequence and insert the ball in a
-    // single statement. On a free host talking to a database in another region,
-    // every extra round trip is time a fan waits for the ball.
-    const inserted = await db.one(
-      `WITH bumped AS (
-         UPDATE matches SET seq = seq + 1 WHERE id = $1 RETURNING seq
-       )
-       INSERT INTO balls (match_id, seq, cycle, innings, over_no, ball_no, legal, batter, bowler,
-                          runs, extras, is_wicket, wicket_type, score_runs, score_wickets, overs_text, commentary)
-       SELECT $1, bumped.seq, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16 FROM bumped
-       RETURNING seq, created_at`,
+  // Writing the ball is bookkeeping now: it happens after the fans already have
+  // it. A failure is retried once and logged; the hub's ring buffer keeps replay
+  // working in the meantime.
+  persistBall(ball, delivery) {
+    const write = () => db.query(
+      `INSERT INTO balls (match_id, seq, cycle, innings, over_no, ball_no, legal, batter, bowler,
+                          runs, extras, is_wicket, wicket_type, score_runs, score_wickets, overs_text, commentary, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+       ON CONFLICT (match_id, seq) DO NOTHING`,
       [
-        this.matchId, this.cycle, delivery.innings, delivery.over, delivery.ball, delivery.legal,
+        this.matchId, ball.seq, this.cycle, delivery.innings, delivery.over, delivery.ball, delivery.legal,
         delivery.batter, delivery.bowler, delivery.runs, delivery.extras, delivery.isWicket,
-        delivery.wicketType, delivery.scoreRuns, delivery.scoreWickets, delivery.oversText, commentary
+        delivery.wicketType, delivery.scoreRuns, delivery.scoreWickets, delivery.oversText, ball.commentary,
+        ball.ts
       ]
-    );
-    const seq = inserted.seq;
-    return toBallPayload(delivery, {
-      seq,
-      cycle: this.cycle,
-      commentary,
-      ts: inserted.created_at ? new Date(inserted.created_at).toISOString() : new Date().toISOString()
+    ).then(() => db.query('UPDATE matches SET seq = $2 WHERE id = $1 AND seq < $2', [this.matchId, ball.seq]));
+
+    write().catch(() => {
+      setTimeout(() => {
+        write().catch((error) => console.error('[sim] could not store ball', ball.seq, error.message));
+      }, 250);
     });
   }
 
