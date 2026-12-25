@@ -309,16 +309,18 @@ class Simulator {
       const ball = await this.persistBall(delivery, commentary);
 
       this.index++;
-      await db.query(
+      // Bookkeeping for restarts. It does not hold up the ball.
+      db.query(
         'UPDATE sim_state SET cycle = $2, plan_index = $3, updated_at = now() WHERE match_id = $1',
         [this.matchId, this.cycle, this.index]
-      );
+      ).catch((error) => console.error('[sim] sim_state update failed:', error.message));
 
       this.hub.broadcastBall(ball);
 
       const overEnded = !next || next.innings !== delivery.innings || next.over !== delivery.over;
       if (overEnded) {
-        await this.scoreOver(delivery.innings, delivery.over);
+        this.scoreOver(delivery.innings, delivery.over)
+          .catch((error) => console.error('[sim] scoring failed:', error.message));
         // start the next over's commentary now, so it is ready before the
         // first ball of that over is bowled
         if (next) this.prefetchCommentary(next.innings, next.over);
@@ -327,7 +329,9 @@ class Simulator {
       const inningsEnded = !next || next.innings !== delivery.innings;
       if (inningsEnded) await this.onInningsEnd(delivery.innings);
 
-      if (this.index % 60 === 0) await this.prune();
+      if (this.index % 60 === 0) {
+        setImmediate(() => this.prune().catch((error) => console.error('[sim] prune failed:', error.message)));
+      }
       return ball;
     } finally {
       this.busy = false;
@@ -347,19 +351,24 @@ class Simulator {
   }
 
   async persistBall(delivery, commentary) {
-    const seqRow = await db.one('UPDATE matches SET seq = seq + 1 WHERE id = $1 RETURNING seq', [this.matchId]);
-    const seq = seqRow.seq;
+    // One round trip, not two: bump the match sequence and insert the ball in a
+    // single statement. On a free host talking to a database in another region,
+    // every extra round trip is time a fan waits for the ball.
     const inserted = await db.one(
-      `INSERT INTO balls (match_id, seq, cycle, innings, over_no, ball_no, legal, batter, bowler,
+      `WITH bumped AS (
+         UPDATE matches SET seq = seq + 1 WHERE id = $1 RETURNING seq
+       )
+       INSERT INTO balls (match_id, seq, cycle, innings, over_no, ball_no, legal, batter, bowler,
                           runs, extras, is_wicket, wicket_type, score_runs, score_wickets, overs_text, commentary)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
-       RETURNING created_at`,
+       SELECT $1, bumped.seq, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16 FROM bumped
+       RETURNING seq, created_at`,
       [
-        this.matchId, seq, this.cycle, delivery.innings, delivery.over, delivery.ball, delivery.legal,
+        this.matchId, this.cycle, delivery.innings, delivery.over, delivery.ball, delivery.legal,
         delivery.batter, delivery.bowler, delivery.runs, delivery.extras, delivery.isWicket,
         delivery.wicketType, delivery.scoreRuns, delivery.scoreWickets, delivery.oversText, commentary
       ]
     );
+    const seq = inserted.seq;
     return toBallPayload(delivery, {
       seq,
       cycle: this.cycle,

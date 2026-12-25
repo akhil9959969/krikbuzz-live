@@ -2,7 +2,7 @@
 
 A live cricket match centre with AI, built for **India AI Open, Round 2 — Full Stack Developer (Build)**.
 
-- **Live link:** https://krikbuzz-live.onrender.com
+- **Live link:** https://krikbuzz-live-o8gh.onrender.com
 - **Repository:** https://github.com/akhil9959969/krikbuzz-live
 
 A demo match with the id `demo` runs all the time. A ball is bowled every three seconds, forever. Fans watch the score and the ball-by-ball feed update live, predict the next over, chat with each other, and ask the match questions that are answered only from stored data.
@@ -152,7 +152,7 @@ The realtime test opens 50 clients at once, checks every ball reached every clie
 The contract tests also run against the live link:
 
 ```bash
-BASE_URL=https://krikbuzz-live.onrender.com ADMIN_PASSWORD=Krikbuzz-demo-2026 npm run test:contract
+BASE_URL=https://krikbuzz-live-o8gh.onrender.com ADMIN_PASSWORD=Krikbuzz-demo-2026 npm run test:contract
 ```
 
 ---
