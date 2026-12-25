@@ -43,6 +43,7 @@ test('50 fans, one match, every ball to everyone within a second', async (t) => 
 
   const perBall = new Map(); // seq -> { count, firstArrival, lastArrival }
   const lags = [];
+  const commentaryTypes = new Set();
   let connected = 0;
 
   await new Promise((resolve) => {
@@ -56,6 +57,9 @@ test('50 fans, one match, every ball to everyone within a second', async (t) => 
 
         const arrived = Date.now();
         if (message.ts) lags.push(arrived - new Date(message.ts).getTime());
+        // A regression guard: commentary must arrive as text, never as an
+        // object. An object renders as "[object Object]" in the feed.
+        commentaryTypes.add(typeof message.commentary);
 
         if (!perBall.has(message.seq)) {
           perBall.set(message.seq, { count: 0, firstArrival: arrived, lastArrival: arrived });
@@ -69,6 +73,7 @@ test('50 fans, one match, every ball to everyone within a second', async (t) => 
     setTimeout(resolve, 15000);
   });
 
+  assert.deepEqual([...commentaryTypes], ['string'], 'every ball should carry commentary as a string, saw: ' + [...commentaryTypes].join(','));
   assert.equal(connected, CLIENTS, 'every client should connect');
 
   const seqs = [...perBall.keys()].sort((a, b) => a - b);

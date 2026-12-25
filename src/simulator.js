@@ -207,7 +207,8 @@ function toBallPayload(delivery, { seq, cycle, commentary, ts }) {
       overs: delivery.oversText,
       runRate
     },
-    commentary: commentary || templateCommentary(delivery),
+    // Guard: a non-string here would reach the browser as an object.
+    commentary: typeof commentary === 'string' && commentary.trim() ? commentary : templateCommentary(delivery),
     ts: ts || new Date().toISOString()
   };
 }
@@ -412,7 +413,7 @@ class Simulator {
       });
   }
 
-  async commentaryFor(delivery) {
+  commentaryFor(delivery) {
     const key = `${delivery.innings}:${delivery.over}`;
     const lines = this.overCommentary.get(key);
     if (Array.isArray(lines) && lines[delivery.ballInOver - 1]) return lines[delivery.ballInOver - 1];
