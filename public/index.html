@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1f33" />
+  <meta name="description" content="Krikbuzz Live - a real-time cricket match centre with AI commentary, predictions, chat and Ask the Match." />
+  <title>Krikbuzz Live</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to the match</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">K</span>
+      <span class="brand-text">Krikbuzz <em>Live</em></span>
+    </div>
+    <div class="topbar-right">
+      <span id="conn" class="pill pill-live" role="status" aria-live="polite">Live</span>
+      <button id="authBtn" class="btn btn-ghost" type="button">Log in</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="scoreboard card" aria-labelledby="matchTitle">
+      <div class="scoreboard-top">
+        <h1 id="matchTitle" class="match-title">Krikbuzz XI <span class="muted">vs Challengers XI</span></h1>
+        <span id="inningsBadge" class="badge">Innings 1</span>
+      </div>
+
+      <div class="score-line">
+        <span id="scoreRuns" class="score-runs">0</span><span class="score-sep">/</span><span id="scoreWkts" class="score-wkts">0</span>
+        <span id="scoreOvers" class="score-overs">(0.0)</span>
+      </div>
+
+      <div class="score-meta">
+        <span id="crr">CRR 0.00</span>
+        <span id="targetLine" class="target" hidden></span>
+      </div>
+
+      <p id="lastBall" class="last-ball" aria-live="polite">Waiting for the first ball…</p>
+    </section>
+
+    <div id="errorBanner" class="banner banner-error" role="alert" hidden>
+      <span id="errorText">Something went wrong.</span>
+      <button id="retryBtn" class="btn btn-small" type="button">Retry</button>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Match sections">
+      <button class="tab" role="tab" id="tabbtn-feed" aria-controls="panel-feed" aria-selected="true" data-tab="feed" type="button">Feed</button>
+      <button class="tab" role="tab" id="tabbtn-predict" aria-controls="panel-predict" aria-selected="false" data-tab="predict" type="button">Predict</button>
+      <button class="tab" role="tab" id="tabbtn-chat" aria-controls="panel-chat" aria-selected="false" data-tab="chat" type="button">Chat</button>
+      <button class="tab" role="tab" id="tabbtn-ask" aria-controls="panel-ask" aria-selected="false" data-tab="ask" type="button">Ask</button>
+      <button class="tab" role="tab" id="tabbtn-table" aria-controls="panel-table" aria-selected="false" data-tab="table" type="button">Table</button>
+    </nav>
+
+    <section id="panel-feed" class="panel card" role="tabpanel" aria-labelledby="tabbtn-feed">
+      <div class="panel-head">
+        <h2>Ball by ball</h2>
+        <span id="feedCount" class="muted small">0 balls</span>
+      </div>
+      <div id="feedLoading" class="skeleton-list" aria-hidden="true">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+      <p id="feedEmpty" class="empty" hidden>No balls yet. The first delivery is coming up.</p>
+      <ol id="feed" class="feed" aria-live="polite" aria-relevant="additions"></ol>
+    </section>
+
+    <section id="panel-predict" class="panel card" role="tabpanel" aria-labelledby="tabbtn-predict" hidden>
+      <div class="panel-head">
+        <h2>Predict the over</h2>
+        <span id="predictOver" class="muted small">Next over: –</span>
+      </div>
+      <p class="muted small">How many runs will the next over produce? You get 10 points for the exact bucket, 3 for the one next to it. One prediction per over.</p>
+      <div class="bucket-row" role="group" aria-label="Run buckets">
+        <button class="bucket" data-bucket="0-5" type="button"><strong>0-5</strong><span>tight over</span></button>
+        <button class="bucket" data-bucket="6-10" type="button"><strong>6-10</strong><span>steady</span></button>
+        <button class="bucket" data-bucket="11+" type="button"><strong>11+</strong><span>big over</span></button>
+      </div>
+      <p id="predictStatus" class="predict-status" role="status" aria-live="polite"></p>
+      <ul id="predictRecent" class="mini-list"></ul>
+    </section>
+
+    <section id="panel-chat" class="panel card" role="tabpanel" aria-labelledby="tabbtn-chat" hidden>
+      <div class="panel-head">
+        <h2>Fan chat</h2>
+        <span class="muted small">5 messages per 10 seconds</span>
+      </div>
+      <ul id="chatList" class="chat-list" aria-live="polite"></ul>
+      <p id="chatEmpty" class="empty" hidden>No messages yet. Say hello.</p>
+      <form id="chatForm" class="chat-form">
+        <label class="sr-only" for="chatInput">Your message</label>
+        <input id="chatInput" class="input" type="text" maxlength="300" placeholder="Say something about the match" autocomplete="off" />
+        <button class="btn" type="submit">Send</button>
+      </form>
+      <p id="chatError" class="form-error" role="alert" hidden></p>
+    </section>
+
+    <section id="panel-ask" class="panel card" role="tabpanel" aria-labelledby="tabbtn-ask" hidden>
+      <div class="panel-head">
+        <h2>Ask the match</h2>
+        <span class="muted small">answered from stored data only</span>
+      </div>
+      <form id="askForm" class="chat-form">
+        <label class="sr-only" for="askInput">Your question</label>
+        <input id="askInput" class="input" type="text" maxlength="300" placeholder="Who is the top scorer?" autocomplete="off" />
+        <button id="askMic" class="btn btn-mic" type="button" aria-label="Ask by voice" title="Ask by voice" hidden>Mic</button>
+        <button class="btn" type="submit">Ask</button>
+      </form>
+      <div class="chip-row">
+        <button class="chip" type="button" data-q="Who is the top scorer?">Top scorer</button>
+        <button class="chip" type="button" data-q="What is the score?">Score</button>
+        <button class="chip" type="button" data-q="How many runs do they need?">Target</button>
+        <button class="chip" type="button" data-q="Who has taken the most wickets?">Bowlers</button>
+      </div>
+      <div id="askAnswer" class="answer" role="status" aria-live="polite" hidden></div>
+      <p id="askError" class="form-error" role="alert" hidden></p>
+    </section>
+
+    <section id="panel-table" class="panel card" role="tabpanel" aria-labelledby="tabbtn-table" hidden>
+      <div class="panel-head">
+        <h2>Prediction leaderboard</h2>
+        <button id="refreshBoard" class="btn btn-small" type="button">Refresh</button>
+      </div>
+      <p id="boardEmpty" class="empty" hidden>No points scored yet. Predictions score when an over finishes.</p>
+      <ol id="boardList" class="board"></ol>
+    </section>
+  </main>
+
+  <dialog id="authDialog" class="dialog">
+    <form id="authForm" method="dialog">
+      <h2 id="authTitle">Log in</h2>
+      <label class="field">
+        <span>Name</span>
+        <input id="authName" class="input" type="text" autocomplete="name" hidden />
+      </label>
+      <label class="field">
+        <span>Email</span>
+        <input id="authEmail" class="input" type="email" autocomplete="email" required />
+      </label>
+      <label class="field">
+        <span>Password</span>
+        <input id="authPassword" class="input" type="password" autocomplete="current-password" minlength="6" required />
+      </label>
+      <p id="authError" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="authSwitch" class="btn btn-ghost" type="button">Create an account</button>
+        <button id="authSubmit" class="btn" type="submit">Log in</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
