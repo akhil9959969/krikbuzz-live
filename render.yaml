@@ -1,0 +1,28 @@
+# Blueprint for Render. Deploying from this file is the reproducible path:
+# the same service, the same build command, the same health check every time.
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci
+    startCommand: node src/server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 20.18.0
+      # The database connection string from Supabase. Paste it in the dashboard.
+      - key: DATABASE_URL
+        sync: false
+      # Signing secret for login tokens. Render generates it, so it never
+      # passes through a person or a chat.
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: admin@krikbuzz.dev
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
